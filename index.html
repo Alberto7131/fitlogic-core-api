@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitLogic AI | Powered by Celia Ruiz</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); max-width: 400px; width: 100%; }
+        h1 { color: #0078d4; font-size: 1.5rem; margin-bottom: 0.5rem; }
+        p { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+        label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
+        input, select { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 1rem; background: #0078d4; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: #005a9e; }
+        .result { margin-top: 1.5rem; padding: 1rem; background: #e6f7ff; border-radius: 6px; display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>FitLogic AI</h1>
+        <p>Tecnología de Talla Predictiva para Celia Ruiz.</p>
+        
+        <label>Marca que usas habitualmente</label>
+        <select id="brand">
+            <option value="nike">Nike</option>
+            <option value="adidas">Adidas</option>
+            <option value="dress_shoe">Zapatos de Vestir</option>
+        </select>
+
+        <label>Tu talla en esa marca</label>
+        <input type="number" id="size" placeholder="Ej: 42">
+
+        <label>¿Cómo sientes tu pie?</label>
+        <select id="width">
+            <option value="normal">Normal</option>
+            <option value="ancho">Un poco ancho</option>
+            <option value="muy_ancho">Muy ancho / Hinchado</option>
+        </select>
+
+        <button onclick="simularCalculo()">Calcular Talla Celia Ruiz</button>
+
+        <div id="resultBox" class="result">
+            <strong>Talla Recomendada: <span id="tallaResult">--</span></strong>
+            <br><small>Modelo: Wallaby Sanit</small>
+        </div>
+    </div>
+
+    <script>
+        // Simulación visual para la Demo (En producción, esto llama a la API de Python)
+        function simularCalculo() {
+            const size = document.getElementById('size').value;
+            const width = document.getElementById('width').value;
+            
+            if(!size) { alert("Por favor introduce una talla"); return; }
+
+            // Lógica simple de demo JS
+            let result = parseFloat(size);
+            if (width === 'muy_ancho') result += 1;
+            
+            document.getElementById('tallaResult').innerText = result + " (Ancho Especial)";
+            document.getElementById('resultBox').style.display = 'block';
+        }
+    </script>
+</body>
+</html>
