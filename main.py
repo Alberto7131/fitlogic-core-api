@@ -18,6 +18,7 @@ load_dotenv()
 BASE_DIR = Path(__file__).resolve().parent
 CATALOG_PATH = BASE_DIR / "catalog.json"
 INDEX_PATH = BASE_DIR / "index.html"
+DASHBOARD_PATH = BASE_DIR / "dashboard.html"
 WIDGET_PATH = BASE_DIR / "widget.js"
 
 
@@ -53,10 +54,11 @@ init_feedback_db()
 
 app = FastAPI(
     title=os.getenv("PROJECT_NAME", "FitLogic Core API"),
-    version="2.2.0",
+    version="2.3.0",
     description=(
         "Open-source European footwear sizing engine with ISO 9407 Mondopoint conversion, "
-        "orthopedic insole/sock/width modifiers, embeddable e-commerce widget, and return-feedback calibration."
+        "orthopedic insole/sock/width modifiers, A4 foot-length measurement mode, embeddable widget, "
+        "and a live return-feedback calibration dashboard."
     ),
 )
 
@@ -155,7 +157,7 @@ def compute_prediction(data: UserInput) -> dict[str, Any]:
 
     base_cm = to_mondopoint_cm(data.reference_size, data.size_system)
     brand_info = CATALOG["brands"].get(brand_key, {"label": brand_key, "offset_cm": 0.0})
-    brand_offset = float(brand_info["offset_cm"])
+    brand_offset = 0.0 if data.size_system == "CM" else float(brand_info["offset_cm"])
     estimated_foot_cm = base_cm + brand_offset
 
     width_info = CATALOG["width_adjustments_cm"][data.foot_width]
@@ -172,9 +174,13 @@ def compute_prediction(data: UserInput) -> dict[str, Any]:
         effective_cm, model["sizing_chart"]
     )
 
-    reasoning = [f"Base {data.size_system} {data.reference_size:g} → {base_cm:.2f} cm"]
-    if brand_offset != 0.0:
-        reasoning.append(f"Ajuste marca ({brand_info['label']}): {brand_offset:+.2f} cm")
+    if data.size_system == "CM":
+        reasoning = [f"Medida directa del pie (Folio A4 / CM): {base_cm:.2f} cm"]
+    else:
+        reasoning = [f"Base {data.size_system} {data.reference_size:g} → {base_cm:.2f} cm"]
+        if brand_offset != 0.0:
+            reasoning.append(f"Ajuste marca ({brand_info['label']}): {brand_offset:+.2f} cm")
+
     if width_offset != 0.0:
         reasoning.append(f"Ancho de pie ({data.foot_width}): {width_offset:+.2f} cm")
     if insole_offset != 0.0:
@@ -196,7 +202,7 @@ def compute_prediction(data: UserInput) -> dict[str, Any]:
 
     return {
         "status": "success",
-        "algorithm_version": "v2.2-eu-comfort",
+        "algorithm_version": "v2.3-eu-comfort",
         "input_analysis": {
             "brand_detected": brand_key,
             "size_system": data.size_system,
@@ -227,11 +233,36 @@ def compute_prediction(data: UserInput) -> dict[str, Any]:
     }
 
 
+def _compute_stats_from_counts(counts: dict[str, int]) -> dict[str, Any]:
+    total = sum(counts.values())
+    perfect_pct = round((counts["perfect"] / total) * 100, 1) if total > 0 else None
+    bias = (counts["too_small"] - counts["too_large"]) / total if total > 0 else 0.0
+    suggested_offset_cm = 0.0
+    if total >= 5:
+        if bias >= 0.25:
+            suggested_offset_cm = 0.15
+        elif bias <= -0.25:
+            suggested_offset_cm = -0.15
+    return {
+        "total_responses": total,
+        "counts": counts,
+        "perfect_fit_pct": perfect_pct,
+        "suggested_last_offset_delta_cm": suggested_offset_cm,
+    }
+
+
 @app.get("/", include_in_schema=False)
 async def serve_frontend():
     if not INDEX_PATH.exists():
         raise HTTPException(status_code=404, detail="Frontend index.html not found")
     return FileResponse(INDEX_PATH)
+
+
+@app.get("/dashboard", include_in_schema=False)
+async def serve_dashboard():
+    if not DASHBOARD_PATH.exists():
+        raise HTTPException(status_code=404, detail="Dashboard dashboard.html not found")
+    return FileResponse(DASHBOARD_PATH)
 
 
 @app.get("/widget.js", include_in_schema=False)
@@ -362,21 +393,41 @@ async def get_feedback_stats(model_id: str | None = None):
             if outcome in counts:
                 counts[outcome] = int(cnt)
 
-    total = sum(counts.values())
-    perfect_pct = round((counts["perfect"] / total) * 100, 1) if total > 0 else None
-
-    bias = (counts["too_small"] - counts["too_large"]) / total if total > 0 else 0.0
-    suggested_offset_cm = 0.0
-    if total >= 5:
-        if bias >= 0.25:
-            suggested_offset_cm = 0.15
-        elif bias <= -0.25:
-            suggested_offset_cm = -0.15
-
+    stats = _compute_stats_from_counts(counts)
     return {
         "model_id": model_id.strip().lower() if model_id else "all",
-        "total_responses": total,
-        "counts": counts,
-        "perfect_fit_pct": perfect_pct,
-        "suggested_last_offset_delta_cm": suggested_offset_cm,
+        **stats,
+    }
+
+
+@app.get("/api/v1/feedback/overview")
+async def get_feedback_overview():
+    db_path = get_db_path()
+    init_feedback_db(db_path)
+
+    per_model: dict[str, dict[str, int]] = {
+        mid: {"too_small": 0, "perfect": 0, "too_large": 0}
+        for mid in CATALOG["models"].keys()
+    }
+    global_counts = {"too_small": 0, "perfect": 0, "too_large": 0}
+
+    with sqlite3.connect(db_path) as conn:
+        rows = conn.execute(
+            "SELECT model_id, outcome, COUNT(*) FROM fit_feedback GROUP BY model_id, outcome"
+        ).fetchall()
+        for mid, outcome, cnt in rows:
+            if outcome not in global_counts:
+                continue
+            global_counts[outcome] += int(cnt)
+            if mid in per_model:
+                per_model[mid][outcome] = int(cnt)
+
+    models_summary = []
+    for mid, info in CATALOG["models"].items():
+        stats = _compute_stats_from_counts(per_model[mid])
+        models_summary.append({"model_id": mid, "model_name": info["name"], **stats})
+
+    return {
+        "global": _compute_stats_from_counts(global_counts),
+        "models": models_summary,
     }

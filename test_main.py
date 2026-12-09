@@ -9,6 +9,13 @@ def test_serves_frontend_html():
     response = client.get("/")
     assert response.status_code == 200
     assert "FitLogic AI" in response.text
+    assert "Folio A4" in response.text
+
+
+def test_serves_dashboard_html():
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert "FitLogic Analytics" in response.text
 
 
 def test_serves_embeddable_widget_js():
@@ -72,12 +79,27 @@ def test_predict_size_eu_nike_42_exact_center():
     response = client.post("/api/v1/predict-size", json=payload)
     assert response.status_code == 200
     body = response.json()
-    assert body["algorithm_version"] == "v2.2-eu-comfort"
+    assert body["algorithm_version"] == "v2.3-eu-comfort"
     assert body["input_analysis"]["estimated_foot_length_cm"] == 27.0
     assert body["prediction"]["recommended_size_eu"] == 42
     assert body["prediction"]["fit_confidence"] == "high"
     assert body["prediction"]["fit_position_pct"] == 50
     assert len(body["prediction"]["reasoning"]) >= 1
+
+
+def test_predict_size_a4_cm_ignores_brand_offset():
+    payload = {
+        "reference_brand": "adidas",
+        "reference_size": 27.0,
+        "size_system": "CM",
+        "foot_width": "normal",
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["input_analysis"]["breakdown_cm"]["brand_offset_cm"] == 0.0
+    assert body["prediction"]["recommended_size_eu"] == 42
 
 
 def test_predict_size_eu_half_size_flags_boundary():
@@ -171,7 +193,7 @@ def test_predict_batch_endpoint():
     assert body["results"][2]["ok"] is False
 
 
-def test_feedback_record_and_calibration_stats(monkeypatch, tmp_path):
+def test_feedback_record_stats_and_overview(monkeypatch, tmp_path):
     db_file = tmp_path / "test_feedback.db"
     monkeypatch.setenv("FEEDBACK_DB_PATH", str(db_file))
 
@@ -190,6 +212,12 @@ def test_feedback_record_and_calibration_stats(monkeypatch, tmp_path):
     assert body["counts"]["too_small"] == 3
     assert body["perfect_fit_pct"] == 40.0
     assert body["suggested_last_offset_delta_cm"] == 0.15
+
+    overview = client.get("/api/v1/feedback/overview")
+    assert overview.status_code == 200
+    ov = overview.json()
+    assert ov["global"]["total_responses"] == 5
+    assert len(ov["models"]) == 3
 
 
 def test_feedback_invalid_outcome_returns_422():

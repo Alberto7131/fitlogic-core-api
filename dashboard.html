@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FitLogic AI | Dashboard de Devoluciones y Calibración</title>
+    <style>
+        :root { --primary: #0078d4; --primary-dark: #005a9e; --bg: #f0f4f8; --text: #1f2937; --muted: #6b7280; --ok: #16a34a; --warn: #d97706; --bad: #dc2626; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem; }
+        .container { max-width: 960px; margin: 0 auto; }
+        .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+        h1 { margin: 0; font-size: 1.6rem; color: var(--primary-dark); }
+        .subtitle { margin: 0.2rem 0 0 0; font-size: 0.9rem; color: var(--muted); }
+        .nav-actions { display: flex; gap: 0.6rem; }
+        .btn { padding: 0.6rem 1rem; border-radius: 8px; border: 1px solid #d1d5db; background: #fff; color: var(--text); font-weight: 600; font-size: 0.85rem; cursor: pointer; text-decoration: none; }
+        .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .kpi { background: #fff; padding: 1.2rem; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.05); }
+        .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+        .kpi-value { font-size: 1.8rem; font-weight: 800; margin-top: 0.35rem; color: var(--text); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+        .card { background: #fff; padding: 1.3rem; border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+        .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+        .card-title { font-size: 1.05rem; font-weight: 700; margin: 0; }
+        .pill { font-size: 0.74rem; font-weight: 700; padding: 0.2rem 0.55rem; border-radius: 999px; }
+        .pill-ok { background: #dcfce7; color: #166534; }
+        .pill-warn { background: #fef3c7; color: #92400e; }
+        .pill-muted { background: #f3f4f6; color: #4b5563; }
+        .bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #e5e7eb; margin: 0.75rem 0; }
+        .seg-small { background: #f59e0b; }
+        .seg-perfect { background: #22c55e; }
+        .seg-large { background: #ef4444; }
+        .legend { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.8rem; }
+        .alert { font-size: 0.82rem; padding: 0.65rem 0.8rem; border-radius: 8px; background: #fffbeb; color: #92400e; border-left: 3px solid #f59e0b; }
+        .alert-ok { background: #f0fdf4; color: #166534; border-left-color: #22c55e; }
+        .empty { text-align: center; color: var(--muted); padding: 2rem; background: #fff; border-radius: 12px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topbar">
+            <div>
+                <h1>FitLogic Analytics & Calibración</h1>
+                <p class="subtitle">Monitor de acierto por horma y detección automática de sesgo en devoluciones.</p>
+            </div>
+            <div class="nav-actions">
+                <a class="btn" href="/">← Volver al Calculador</a>
+                <button class="btn btn-primary" onclick="loadOverview()">Actualizar datos</button>
+            </div>
+        </div>
+
+        <div class="kpis">
+            <div class="kpi">
+                <div class="kpi-label">Respuestas totales</div>
+                <div id="kpiTotal" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">Acierto global (Perfect)</div>
+                <div id="kpiAccuracy" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">Modelos activos</div>
+                <div id="kpiModels" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+                <div class="kpi-label">Alertas de recalibración</div>
+                <div id="kpiAlerts" class="kpi-value">--</div>
+            </div>
+        </div>
+
+        <div id="modelsGrid" class="grid"></div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+
+        async function loadOverview() {
+            const grid = document.getElementById("modelsGrid");
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/feedback/overview`);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                document.getElementById("kpiTotal").innerText = data.global.total_responses;
+                document.getElementById("kpiAccuracy").innerText =
+                    data.global.perfect_fit_pct !== null ? `${data.global.perfect_fit_pct}%` : "Sin datos";
+                document.getElementById("kpiModels").innerText = data.models.length;
+
+                const alertsCount = data.models.filter(m => m.suggested_last_offset_delta_cm !== 0).length;
+                document.getElementById("kpiAlerts").innerText = alertsCount;
+
+                grid.innerHTML = data.models.map(m => {
+                    const total = m.total_responses;
+                    const pSmall = total ? (m.counts.too_small / total) * 100 : 0;
+                    const pPerf = total ? (m.counts.perfect / total) * 100 : 0;
+                    const pLarge = total ? (m.counts.too_large / total) * 100 : 0;
+
+                    let pill = `<span class="pill pill-muted">Sin feedback</span>`;
+                    if (total > 0) {
+                        pill = m.suggested_last_offset_delta_cm !== 0
+                            ? `<span class="pill pill-warn">Recalibrar ${m.suggested_last_offset_delta_cm > 0 ? "+" : ""}${m.suggested_last_offset_delta_cm} cm</span>`
+                            : `<span class="pill pill-ok">${m.perfect_fit_pct}% acierto</span>`;
+                    }
+
+                    let noteHtml = `<div class="alert alert-ok">Aún sin suficientes datos (mín. 5 respuestas) para sugerir recalibración.</div>`;
+                    if (total >= 5 && m.suggested_last_offset_delta_cm !== 0) {
+                        const dir = m.suggested_last_offset_delta_cm > 0 ? "talla ligeramente justa" : "talla ligeramente grande";
+                        noteHtml = `<div class="alert"><strong>Sesgo detectado:</strong> ${dir}. Sugerencia: ajustar <code>last_offset_cm</code> en <strong>${m.suggested_last_offset_delta_cm > 0 ? "+" : ""}${m.suggested_last_offset_delta_cm} cm</strong>.</div>`;
+                    } else if (total >= 5) {
+                        noteHtml = `<div class="alert alert-ok">Horma bien calibrada según las ${total} respuestas recibidas.</div>`;
+                    }
+
+                    return `
+                        <div class="card">
+                            <div class="card-head">
+                                <h3 class="card-title">${m.model_name}</h3>
+                                ${pill}
+                            </div>
+                            <div style="font-size:0.82rem;color:#6b7280;">ID: <code>${m.model_id}</code> · ${total} respuestas</div>
+                            <div class="bar">
+                                <div class="seg-small" style="width:${pSmall}%"></div>
+                                <div class="seg-perfect" style="width:${pPerf}%"></div>
+                                <div class="seg-large" style="width:${pLarge}%"></div>
+                            </div>
+                            <div class="legend">
+                                <span>Pequeña: <strong>${m.counts.too_small}</strong></span>
+                                <span>Perfecta: <strong>${m.counts.perfect}</strong></span>
+                                <span>Grande: <strong>${m.counts.too_large}</strong></span>
+                            </div>
+                            ${noteHtml}
+                        </div>
+                    `;
+                }).join("");
+            } catch (err) {
+                grid.innerHTML = `<div class="empty">No se pudo conectar con la API (${err.message}). Arranca <code>uvicorn main:app --reload</code>.</div>`;
+            }
+        }
+
+        loadOverview();
+    </script>
+</body>
+</html>
