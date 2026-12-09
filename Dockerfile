@@ -5,6 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY fitlogic/ ./fitlogic/
 COPY catalog.json main.py index.html dashboard.html widget.js ./
 
 EXPOSE 8000

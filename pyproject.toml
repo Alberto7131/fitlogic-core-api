@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fitlogic-core"
+version = "3.0.0"
+description = "Open-source European footwear sizing engine (ISO 9407 Mondopoint) with FastAPI service, embeddable widget, and feedback auto-calibration."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "Alberto7131" }]
+keywords = ["footwear", "sizing", "mondopoint", "ecommerce", "fastapi", "retail"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = []
+
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+    "pydantic>=2.6.0",
+    "python-dotenv>=1.0.1",
+]
+dev = [
+    "pytest>=8.0.0",
+    "httpx<0.28",
+    "ruff>=0.4.0",
+]
+
+[project.scripts]
+fitlogic = "fitlogic.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["fitlogic*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.pytest.ini_options]
+testpaths = ["."]

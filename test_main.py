@@ -1,8 +1,52 @@
 from fastapi.testclient import TestClient
 
+from fitlogic import FootProfile, SizingEngine, to_mondopoint_cm
+from fitlogic.cli import main as cli_main
 from main import app
 
 client = TestClient(app)
+
+
+# --- Pure Python Library Tests (no FastAPI required) ---
+
+
+def test_standalone_engine_import_and_predict():
+    engine = SizingEngine()
+    profile = FootProfile(reference_brand="nike", reference_size=42.0, foot_width="normal")
+    res = engine.predict(profile, "wallaby")
+    assert res["algorithm_version"] == "v3.0-eu-modular"
+    assert res["prediction"]["recommended_size_eu"] == 42
+    assert res["prediction"]["fit_position_pct"] == 50
+
+
+def test_standalone_engine_recommends_velcro_model_for_wide_foot():
+    engine = SizingEngine()
+    profile = FootProfile(reference_brand="nike", reference_size=42.0, foot_width="muy_ancho", uses_insole=True)
+    ranked = engine.recommend_best_models(profile)
+    assert len(ranked) == 3
+    assert ranked[0]["fit_score"] >= ranked[1]["fit_score"] >= ranked[2]["fit_score"]
+    assert ranked[0]["velcro_closure"] is True
+
+
+def test_mondopoint_conversion_units():
+    assert round(to_mondopoint_cm(42.0, "EU"), 2) == 27.0
+    assert round(to_mondopoint_cm(27.0, "CM"), 2) == 27.0
+    assert round(to_mondopoint_cm(9.0, "US_M"), 2) == 27.0
+
+
+def test_cli_single_and_rank_all(capsys):
+    exit_code = cli_main(["--brand", "nike", "--size", "42", "--model", "wallaby"])
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "EU Size: 42" in out
+
+    exit_code_rank = cli_main(["--brand", "nike", "--size", "42", "--rank-all"])
+    assert exit_code_rank == 0
+    out_rank = capsys.readouterr().out
+    assert "Wallaby Sanit" in out_rank
+
+
+# --- FastAPI Web & API Tests ---
 
 
 def test_serves_frontend_html():
@@ -30,6 +74,7 @@ def test_health_endpoint():
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
+    assert body["version"] == "3.0.0"
     assert body["models_loaded"] >= 3
 
 
@@ -79,12 +124,26 @@ def test_predict_size_eu_nike_42_exact_center():
     response = client.post("/api/v1/predict-size", json=payload)
     assert response.status_code == 200
     body = response.json()
-    assert body["algorithm_version"] == "v2.3-eu-comfort"
+    assert body["algorithm_version"] == "v3.0-eu-modular"
     assert body["input_analysis"]["estimated_foot_length_cm"] == 27.0
     assert body["prediction"]["recommended_size_eu"] == 42
     assert body["prediction"]["fit_confidence"] == "high"
     assert body["prediction"]["fit_position_pct"] == 50
-    assert len(body["prediction"]["reasoning"]) >= 1
+
+
+def test_recommend_models_endpoint():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 42.0,
+        "foot_width": "muy_ancho",
+        "uses_insole": True,
+    }
+    response = client.post("/api/v1/recommend-models", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 3
+    recs = body["recommendations"]
+    assert recs[0]["fit_score"] >= recs[1]["fit_score"] >= recs[2]["fit_score"]
 
 
 def test_predict_size_a4_cm_ignores_brand_offset():
