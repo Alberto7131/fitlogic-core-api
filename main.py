@@ -1,17 +1,26 @@
 import os
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
 # --- 1. CAPA DE SEGURIDAD (Carga de Secretos) ---
-# Cargamos el archivo .env
 load_dotenv()
 
-# Verificamos que el entorno es seguro
 if not os.getenv("OPENAI_API_KEY"):
     print("⚠️ ADVERTENCIA: No se detectó API KEY en el archivo .env")
 
 app = FastAPI(title=os.getenv("PROJECT_NAME", "FitLogic AI"))
+
+# Permitir peticiones desde el frontend local (index.html en file:// o localhost)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 # --- 2. MODELOS DE DATOS (Lo que el usuario envía) ---
 class UserInput(BaseModel):
@@ -20,19 +29,17 @@ class UserInput(BaseModel):
     foot_width: str        # "normal", "ancho", "muy_ancho"
     target_model_id: str   # El zapato de Celia Ruiz (Ej: "wallaby")
 
+
 # --- 3. BASE DE DATOS DE CONOCIMIENTO (SIMULADA) ---
-# Equivalencias de mercado (Market Intelligence)
 MARKET_DATA = {
     "nike": {"offset": 0.0},        # Estándar deportivo
     "adidas": {"offset": -0.3},     # Tallan un poco justo
     "dress_shoe": {"offset": +0.5}  # Zapatos de vestir suelen ser grandes
 }
 
-# Hormas Técnicas de Celia Ruiz (Propiedad Intelectual)
 CELIA_CATALOG = {
     "wallaby": {
         "type": "medical_comfort",
-        # Mapeo: Talla -> (cm min, cm max)
         "sizing_chart": {
             41: (25.8, 26.4),
             42: (26.5, 27.1),
@@ -42,16 +49,20 @@ CELIA_CATALOG = {
     }
 }
 
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok", "service": app.title}
+
+
 # --- 4. EL NÚCLEO DE LA IA (Algoritmo de Inferencia) ---
 @app.post("/api/v1/predict-size")
 async def predict_fit(data: UserInput):
-    # Paso A: Normalizar entrada
     brand = data.reference_brand.lower()
-    
+
     # Paso B: Calcular longitud base estimada del pie
-    # Usamos una fórmula base: (Talla / 1.5) = cm aprox (simplificado para MVP)
-    base_cm = data.reference_size / 1.5 
-    
+    base_cm = data.reference_size / 1.5
+
     # Aplicar corrección por marca
     correction = MARKET_DATA.get(brand, {"offset": 0.0})["offset"]
     estimated_foot_cm = base_cm + correction
@@ -63,9 +74,6 @@ async def predict_fit(data: UserInput):
 
     # Paso D: Matching Algorítmico
     recommended_size = None
-    fit_confidence = "high"
-    
-    # Si tiene pie muy ancho, simulamos que necesita más espacio
     width_penalty = 0.4 if data.foot_width == "muy_ancho" else 0.0
     final_cm_check = estimated_foot_cm + width_penalty
 
@@ -73,8 +81,7 @@ async def predict_fit(data: UserInput):
         if min_cm <= final_cm_check <= max_cm:
             recommended_size = size
             break
-    
-    # Respuesta JSON estructurada para Frontend
+
     return {
         "status": "success",
         "algorithm_version": "v1.2-inference",
@@ -88,5 +95,3 @@ async def predict_fit(data: UserInput):
             "width_fit": "Perfecto" if data.foot_width != "muy_ancho" else "Ajustado (Recomendamos velcro)"
         }
     }
-
-# ⚠️ Recuerda configurar tus claves en un archivo .env local

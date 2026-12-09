@@ -13,53 +13,94 @@
         input, select { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
         button { width: 100%; padding: 1rem; background: #0078d4; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
         button:hover { background: #005a9e; }
+        button:disabled { background: #8ab8e6; cursor: not-allowed; }
         .result { margin-top: 1.5rem; padding: 1rem; background: #e6f7ff; border-radius: 6px; display: none; }
+        .error { margin-top: 1.5rem; padding: 1rem; background: #fff1f0; color: #cf1322; border-radius: 6px; display: none; font-size: 0.85rem; }
     </style>
 </head>
 <body>
     <div class="card">
         <h1>FitLogic AI</h1>
         <p>Tecnología de Talla Predictiva para Celia Ruiz.</p>
-        
-        <label>Marca que usas habitualmente</label>
+
+        <label for="brand">Marca que usas habitualmente</label>
         <select id="brand">
             <option value="nike">Nike</option>
             <option value="adidas">Adidas</option>
             <option value="dress_shoe">Zapatos de Vestir</option>
         </select>
 
-        <label>Tu talla en esa marca</label>
-        <input type="number" id="size" placeholder="Ej: 42">
+        <label for="size">Tu talla en esa marca</label>
+        <input type="number" id="size" step="0.5" placeholder="Ej: 41">
 
-        <label>¿Cómo sientes tu pie?</label>
+        <label for="width">¿Cómo sientes tu pie?</label>
         <select id="width">
             <option value="normal">Normal</option>
             <option value="ancho">Un poco ancho</option>
             <option value="muy_ancho">Muy ancho / Hinchado</option>
         </select>
 
-        <button onclick="simularCalculo()">Calcular Talla Celia Ruiz</button>
+        <button id="calcBtn" onclick="calcularTalla()">Calcular Talla Celia Ruiz</button>
 
         <div id="resultBox" class="result">
-            <strong>Talla Recomendada: <span id="tallaResult">--</span></strong>
-            <br><small>Modelo: Wallaby Sanit</small>
+            <strong>Talla Recomendada: <span id="tallaResult">--</span></strong><br>
+            <small id="fitDetails"></small>
         </div>
+
+        <div id="errorBox" class="error"></div>
     </div>
 
     <script>
-        // Simulación visual para la Demo (En producción, esto llama a la API de Python)
-        function simularCalculo() {
-            const size = document.getElementById('size').value;
-            const width = document.getElementById('width').value;
-            
-            if(!size) { alert("Por favor introduce una talla"); return; }
+        const API_URL = "http://127.0.0.1:8000/api/v1/predict-size";
 
-            // Lógica simple de demo JS
-            let result = parseFloat(size);
-            if (width === 'muy_ancho') result += 1;
-            
-            document.getElementById('tallaResult').innerText = result + " (Ancho Especial)";
-            document.getElementById('resultBox').style.display = 'block';
+        async function calcularTalla() {
+            const brand = document.getElementById("brand").value;
+            const size = parseFloat(document.getElementById("size").value);
+            const width = document.getElementById("width").value;
+            const btn = document.getElementById("calcBtn");
+            const resultBox = document.getElementById("resultBox");
+            const errorBox = document.getElementById("errorBox");
+
+            resultBox.style.display = "none";
+            errorBox.style.display = "none";
+
+            if (Number.isNaN(size) || size <= 0) {
+                errorBox.innerText = "Por favor introduce una talla válida.";
+                errorBox.style.display = "block";
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerText = "Calculando...";
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        reference_brand: brand,
+                        reference_size: size,
+                        foot_width: width,
+                        target_model_id: "wallaby"
+                    })
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.detail || `Error HTTP ${response.status}`);
+                }
+
+                document.getElementById("tallaResult").innerText = data.prediction.recommended_size_eu;
+                document.getElementById("fitDetails").innerText =
+                    `Modelo: ${data.prediction.model} | Pie est.: ${data.input_analysis.estimated_foot_length_cm} cm | Ajuste: ${data.prediction.width_fit}`;
+                resultBox.style.display = "block";
+            } catch (err) {
+                errorBox.innerText = `No se pudo conectar con la API (${API_URL}). Arranca primero: uvicorn main:app --reload. Detalle: ${err.message}`;
+                errorBox.style.display = "block";
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Calcular Talla Celia Ruiz";
+            }
         }
     </script>
 </body>
