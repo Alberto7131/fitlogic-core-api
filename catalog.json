@@ -1,0 +1,92 @@
+{
+  "version": "2.1.0",
+  "brands": {
+    "nike": { "label": "Nike", "offset_cm": 0.0 },
+    "adidas": { "label": "Adidas", "offset_cm": -0.3 },
+    "new_balance": { "label": "New Balance", "offset_cm": -0.1 },
+    "asics": { "label": "ASICS", "offset_cm": -0.2 },
+    "puma": { "label": "Puma", "offset_cm": -0.1 },
+    "skechers": { "label": "Skechers", "offset_cm": 0.2 },
+    "clarks": { "label": "Clarks", "offset_cm": 0.4 },
+    "dress_shoe": { "label": "Zapatos de vestir", "offset_cm": 0.5 }
+  },
+  "width_adjustments_cm": {
+    "normal": { "offset_cm": 0.0, "note": "Ajuste estándar recomendado" },
+    "ancho": { "offset_cm": 0.2, "note": "Ajuste cómodo con margen lateral" },
+    "muy_ancho": { "offset_cm": 0.45, "note": "Ajuste ancho especial (recomendamos cierre con velcro)" }
+  },
+  "sock_adjustments_cm": {
+    "fino": { "offset_cm": -0.1, "label": "Calcetín fino / media" },
+    "normal": { "offset_cm": 0.0, "label": "Calcetín normal" },
+    "grueso": { "offset_cm": 0.25, "label": "Calcetín grueso / térmico" }
+  },
+  "fit_preferences_cm": {
+    "ajustado": { "offset_cm": -0.15, "label": "Ajustado (ceñido)" },
+    "estandar": { "offset_cm": 0.0, "label": "Estándar" },
+    "holgado": { "offset_cm": 0.2, "label": "Holgado (más espacio en puntera)" }
+  },
+  "insole_adjustment_cm": 0.35,
+  "models": {
+    "wallaby": {
+      "name": "Wallaby Sanit",
+      "type": "medical_comfort",
+      "removable_insole": true,
+      "velcro_closure": true,
+      "last_offset_cm": 0.0,
+      "sizing_chart": {
+        "36": [22.7, 23.3],
+        "37": [23.3, 24.0],
+        "38": [24.0, 24.7],
+        "39": [24.7, 25.3],
+        "40": [25.3, 26.0],
+        "41": [26.0, 26.7],
+        "42": [26.7, 27.3],
+        "43": [27.3, 28.0],
+        "44": [28.0, 28.7],
+        "45": [28.7, 29.3],
+        "46": [29.3, 30.0],
+        "47": [30.0, 30.7]
+      }
+    },
+    "sanit_pro": {
+      "name": "Sanit Pro Clog",
+      "type": "hospital_clog",
+      "removable_insole": true,
+      "velcro_closure": false,
+      "last_offset_cm": 0.15,
+      "sizing_chart": {
+        "36": [22.8, 23.4],
+        "37": [23.4, 24.1],
+        "38": [24.1, 24.8],
+        "39": [24.8, 25.4],
+        "40": [25.4, 26.1],
+        "41": [26.1, 26.8],
+        "42": [26.8, 27.4],
+        "43": [27.4, 28.1],
+        "44": [28.1, 28.8],
+        "45": [28.8, 29.4],
+        "46": [29.4, 30.1]
+      }
+    },
+    "comfort_walk": {
+      "name": "Comfort Walk Orthopedic",
+      "type": "orthopedic_sneaker",
+      "removable_insole": true,
+      "velcro_closure": true,
+      "last_offset_cm": -0.1,
+      "sizing_chart": {
+        "36": [22.6, 23.2],
+        "37": [23.2, 23.9],
+        "38": [23.9, 24.6],
+        "39": [24.6, 25.2],
+        "40": [25.2, 25.9],
+        "41": [25.9, 26.6],
+        "42": [26.6, 27.2],
+        "43": [27.2, 27.9],
+        "44": [27.9, 28.6],
+        "45": [28.6, 29.2],
+        "46": [29.2, 29.9]
+      }
+    }
+  }
+}

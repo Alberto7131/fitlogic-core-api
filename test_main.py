@@ -5,10 +5,49 @@ from main import app
 client = TestClient(app)
 
 
+def test_serves_frontend_html():
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "FitLogic AI" in response.text
+
+
+def test_serves_embeddable_widget_js():
+    response = client.get("/widget.js")
+    assert response.status_code == 200
+    assert "FitLogic" in response.text
+    assert "/api/v1/predict-size" in response.text
+
+
 def test_health_endpoint():
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["models_loaded"] >= 3
+
+
+def test_catalog_endpoint():
+    response = client.get("/api/v1/catalog")
+    assert response.status_code == 200
+    body = response.json()
+    assert {"wallaby", "sanit_pro", "comfort_walk"}.issubset({m["id"] for m in body["models"]})
+    assert {"nike", "adidas", "dress_shoe"}.issubset({b["id"] for b in body["brands"]})
+    assert body["sock_options"] == ["fino", "normal", "grueso"]
+
+
+def test_size_chart_endpoint():
+    response = client.get("/api/v1/size-chart/wallaby")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["model_id"] == "wallaby"
+    assert len(body["sizes"]) == 12
+    assert body["sizes"][0]["size_eu"] == 36
+    assert body["sizes"][-1]["size_eu"] == 47
+
+
+def test_size_chart_unknown_model_returns_404():
+    response = client.get("/api/v1/size-chart/unknown_shoe")
+    assert response.status_code == 404
 
 
 def test_cors_headers_present():
@@ -23,39 +62,159 @@ def test_cors_headers_present():
     assert response.headers.get("access-control-allow-origin") == "*"
 
 
-def test_predict_size_valid_request():
+def test_predict_size_eu_nike_42_exact_center():
     payload = {
         "reference_brand": "nike",
-        "reference_size": 41.0,
+        "reference_size": 42.0,
         "foot_width": "normal",
         "target_model_id": "wallaby",
     }
     response = client.post("/api/v1/predict-size", json=payload)
     assert response.status_code == 200
     body = response.json()
-    assert body["status"] == "success"
-    assert body["prediction"]["model"] == "wallaby"
+    assert body["algorithm_version"] == "v2.2-eu-comfort"
+    assert body["input_analysis"]["estimated_foot_length_cm"] == 27.0
+    assert body["prediction"]["recommended_size_eu"] == 42
+    assert body["prediction"]["fit_confidence"] == "high"
+    assert body["prediction"]["fit_position_pct"] == 50
+    assert len(body["prediction"]["reasoning"]) >= 1
+
+
+def test_predict_size_eu_half_size_flags_boundary():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 42.5,
+        "foot_width": "normal",
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 200
+    body = response.json()
     assert body["prediction"]["recommended_size_eu"] == 43
+    assert body["prediction"]["fit_confidence"] == "medium"
+    assert body["prediction"]["alternative_size_eu"] == 42
+
+
+def test_predict_size_with_orthopedic_insole_upsizes():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 42.0,
+        "uses_insole": True,
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["prediction"]["recommended_size_eu"] == 43
+    assert "plantilla extraíble" in body["prediction"]["insole_note"].lower()
+    assert body["input_analysis"]["breakdown_cm"]["insole_offset_cm"] == 0.35
+
+
+def test_predict_size_with_thick_socks_and_roomy_preference():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 42.0,
+        "sock_thickness": "grueso",
+        "fit_preference": "holgado",
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["prediction"]["recommended_size_eu"] == 43
+    assert body["input_analysis"]["effective_fit_length_cm"] == 27.45
 
 
 def test_predict_size_wide_foot_adjustment():
     payload = {
-        "reference_brand": "adidas",
-        "reference_size": 41.0,
+        "reference_brand": "nike",
+        "reference_size": 42.0,
         "foot_width": "muy_ancho",
         "target_model_id": "wallaby",
     }
     response = client.post("/api/v1/predict-size", json=payload)
     assert response.status_code == 200
     body = response.json()
+    assert body["prediction"]["recommended_size_eu"] == 43
     assert "velcro" in body["prediction"]["width_fit"].lower()
+
+
+def test_predict_size_out_of_range():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 55.0,
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["prediction"]["recommended_size_eu"] == "Consultar Especialista"
+    assert body["prediction"]["fit_confidence"] == "out_of_range"
+    assert body["prediction"]["fit_position_pct"] is None
+
+
+def test_predict_batch_endpoint():
+    payload = {
+        "items": [
+            {"reference_brand": "nike", "reference_size": 42.0, "target_model_id": "wallaby"},
+            {"reference_brand": "adidas", "reference_size": 40.0, "uses_insole": True, "target_model_id": "comfort_walk"},
+            {"reference_brand": "nike", "reference_size": 42.0, "target_model_id": "missing_model"},
+        ]
+    }
+    response = client.post("/api/v1/predict-batch", json=payload)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 3
+    assert body["results"][0]["ok"] is True
+    assert body["results"][0]["result"]["prediction"]["recommended_size_eu"] == 42
+    assert body["results"][1]["ok"] is True
+    assert body["results"][2]["ok"] is False
+
+
+def test_feedback_record_and_calibration_stats(monkeypatch, tmp_path):
+    db_file = tmp_path / "test_feedback.db"
+    monkeypatch.setenv("FEEDBACK_DB_PATH", str(db_file))
+
+    for outcome in ["too_small", "too_small", "too_small", "perfect", "perfect"]:
+        res = client.post(
+            "/api/v1/feedback",
+            json={"model_id": "wallaby", "recommended_size_eu": 42, "outcome": outcome},
+        )
+        assert res.status_code == 200
+        assert res.json()["status"] == "recorded"
+
+    stats = client.get("/api/v1/feedback/stats?model_id=wallaby")
+    assert stats.status_code == 200
+    body = stats.json()
+    assert body["total_responses"] == 5
+    assert body["counts"]["too_small"] == 3
+    assert body["perfect_fit_pct"] == 40.0
+    assert body["suggested_last_offset_delta_cm"] == 0.15
+
+
+def test_feedback_invalid_outcome_returns_422():
+    res = client.post(
+        "/api/v1/feedback",
+        json={"model_id": "wallaby", "recommended_size_eu": 42, "outcome": "invalid"},
+    )
+    assert res.status_code == 422
+
+
+def test_predict_size_invalid_width_returns_422():
+    payload = {
+        "reference_brand": "nike",
+        "reference_size": 42.0,
+        "foot_width": "extra_gigante",
+        "target_model_id": "wallaby",
+    }
+    response = client.post("/api/v1/predict-size", json=payload)
+    assert response.status_code == 422
 
 
 def test_predict_size_unknown_model_returns_404():
     payload = {
         "reference_brand": "nike",
         "reference_size": 42.0,
-        "foot_width": "normal",
         "target_model_id": "nonexistent_model",
     }
     response = client.post("/api/v1/predict-size", json=payload)

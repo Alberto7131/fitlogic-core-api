@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: fitlogic-core-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PROJECT_NAME
+        value: FitLogic Core API

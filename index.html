@@ -3,68 +3,184 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FitLogic AI | Powered by Celia Ruiz</title>
+    <title>FitLogic AI | Recomendador de Talla EU</title>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .card { background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); max-width: 400px; width: 100%; }
-        h1 { color: #0078d4; font-size: 1.5rem; margin-bottom: 0.5rem; }
-        p { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
-        label { display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.9rem; }
-        input, select { width: 100%; padding: 0.8rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
-        button { width: 100%; padding: 1rem; background: #0078d4; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; transition: background 0.2s; }
-        button:hover { background: #005a9e; }
-        button:disabled { background: #8ab8e6; cursor: not-allowed; }
-        .result { margin-top: 1.5rem; padding: 1rem; background: #e6f7ff; border-radius: 6px; display: none; }
-        .error { margin-top: 1.5rem; padding: 1rem; background: #fff1f0; color: #cf1322; border-radius: 6px; display: none; font-size: 0.85rem; }
+        :root { --primary: #0078d4; --primary-dark: #005a9e; --bg: #f0f4f8; --text: #1f2937; --muted: #6b7280; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 1.25rem; }
+        .card { background: white; padding: 2rem; border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08); max-width: 470px; width: 100%; }
+        .header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.25rem; }
+        h1 { color: var(--primary); font-size: 1.55rem; margin: 0; }
+        .version { font-size: 0.75rem; background: #e6f4ff; color: var(--primary-dark); padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 600; }
+        p.subtitle { color: var(--muted); font-size: 0.9rem; margin: 0 0 1.35rem 0; }
+        label { display: block; margin-bottom: 0.35rem; font-weight: 600; font-size: 0.85rem; }
+        input[type="number"], select { width: 100%; padding: 0.72rem; margin-bottom: 0.95rem; border: 1px solid #d1d5db; border-radius: 8px; box-sizing: border-box; font-size: 0.94rem; background: #fff; }
+        .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+        .check-box { display: flex; align-items: center; gap: 0.55rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.7rem 0.85rem; margin-bottom: 0.95rem; cursor: pointer; }
+        .check-box input { width: 17px; height: 17px; margin: 0; cursor: pointer; }
+        .check-box span { font-size: 0.88rem; font-weight: 500; }
+        details.advanced { margin-bottom: 1rem; font-size: 0.85rem; color: var(--muted); }
+        details.advanced summary { cursor: pointer; font-weight: 600; margin-bottom: 0.5rem; }
+        button { width: 100%; padding: 0.95rem; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: 700; font-size: 0.96rem; cursor: pointer; transition: background 0.2s; }
+        button:hover { background: var(--primary-dark); }
+        button:disabled { background: #93c5fd; cursor: not-allowed; }
+        .result { margin-top: 1.4rem; padding: 1.1rem 1.2rem; background: #eff6ff; border-left: 4px solid var(--primary); border-radius: 10px; display: none; }
+        .result-size { font-size: 1.4rem; font-weight: 800; color: var(--primary-dark); margin-bottom: 0.5rem; }
+        .badge { display: inline-block; font-size: 0.74rem; font-weight: 600; padding: 0.16rem 0.55rem; border-radius: 999px; margin-left: 0.4rem; vertical-align: middle; }
+        .badge-high { background: #dcfce7; color: #166534; }
+        .badge-medium { background: #fef9c3; color: #854d0e; }
+        .badge-out { background: #fee2e2; color: #991b1b; }
+        .gauge-wrap { margin: 0.75rem 0 0.85rem 0; }
+        .gauge-labels { display: flex; justify-content: space-between; font-size: 0.72rem; color: var(--muted); margin-bottom: 0.25rem; }
+        .gauge-bar { position: relative; height: 10px; border-radius: 999px; background: linear-gradient(90deg, #fde68a 0%, #86efac 25%, #86efac 75%, #fde68a 100%); }
+        .gauge-pin { position: absolute; top: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary-dark); border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.25); transform: translateX(-50%); }
+        .meta { font-size: 0.84rem; color: #374151; line-height: 1.5; }
+        .reasoning { margin: 0.65rem 0 0 0; padding-left: 1.1rem; font-size: 0.8rem; color: #4b5563; }
+        .error { margin-top: 1.1rem; padding: 0.9rem; background: #fef2f2; color: #b91c1c; border-radius: 8px; display: none; font-size: 0.85rem; }
     </style>
 </head>
 <body>
     <div class="card">
-        <h1>FitLogic AI</h1>
-        <p>Tecnología de Talla Predictiva para Celia Ruiz.</p>
+        <div class="header">
+            <h1>FitLogic AI</h1>
+            <span class="version">v2.1 EU Comfort</span>
+        </div>
+        <p class="subtitle">Cálculo de talla europea (EU) según marca, horma, ancho y plantilla.</p>
 
-        <label for="brand">Marca que usas habitualmente</label>
-        <select id="brand">
-            <option value="nike">Nike</option>
-            <option value="adidas">Adidas</option>
-            <option value="dress_shoe">Zapatos de Vestir</option>
+        <label for="model">Modelo objetivo</label>
+        <select id="model">
+            <option value="wallaby">Wallaby Sanit (EU 36–47)</option>
+            <option value="sanit_pro">Sanit Pro Clog (EU 36–46)</option>
+            <option value="comfort_walk">Comfort Walk Orthopedic (EU 36–46)</option>
         </select>
 
-        <label for="size">Tu talla en esa marca</label>
-        <input type="number" id="size" step="0.5" placeholder="Ej: 41">
+        <div class="row-2">
+            <div>
+                <label for="brand">Marca habitual</label>
+                <select id="brand">
+                    <option value="nike">Nike</option>
+                    <option value="adidas">Adidas</option>
+                    <option value="new_balance">New Balance</option>
+                    <option value="asics">ASICS</option>
+                    <option value="puma">Puma</option>
+                    <option value="skechers">Skechers</option>
+                    <option value="clarks">Clarks</option>
+                    <option value="dress_shoe">Zapatos de vestir</option>
+                </select>
+            </div>
+            <div>
+                <label for="size">Tu talla habitual (EU)</label>
+                <input type="number" id="size" step="0.5" placeholder="Ej: 42 o 42.5" value="42">
+            </div>
+        </div>
 
-        <label for="width">¿Cómo sientes tu pie?</label>
+        <label for="width">Ancho del pie</label>
         <select id="width">
             <option value="normal">Normal</option>
             <option value="ancho">Un poco ancho</option>
             <option value="muy_ancho">Muy ancho / Hinchado</option>
         </select>
 
-        <button id="calcBtn" onclick="calcularTalla()">Calcular Talla Celia Ruiz</button>
+        <label class="check-box">
+            <input type="checkbox" id="insole">
+            <span>Uso plantilla ortopédica propia (+espacio interior)</span>
+        </label>
+
+        <div class="row-2">
+            <div>
+                <label for="sock">Calcetín habitual</label>
+                <select id="sock">
+                    <option value="fino">Fino / media</option>
+                    <option value="normal" selected>Normal</option>
+                    <option value="grueso">Grueso / térmico</option>
+                </select>
+            </div>
+            <div>
+                <label for="pref">Preferencia de calce</label>
+                <select id="pref">
+                    <option value="ajustado">Ajustado</option>
+                    <option value="estandar" selected>Estándar</option>
+                    <option value="holgado">Holgado</option>
+                </select>
+            </div>
+        </div>
+
+        <details class="advanced">
+            <summary>Usar otro sistema de tallas (CM / US / UK)</summary>
+            <select id="system">
+                <option value="EU" selected>EU (Europea — recomendada)</option>
+                <option value="CM">CM (Longitud del pie)</option>
+                <option value="US_M">US Hombre</option>
+                <option value="US_W">US Mujer</option>
+                <option value="UK">UK</option>
+            </select>
+        </details>
+
+        <button id="calcBtn" onclick="calcularTalla()">Calcular Talla EU Recomendada</button>
 
         <div id="resultBox" class="result">
-            <strong>Talla Recomendada: <span id="tallaResult">--</span></strong><br>
-            <small id="fitDetails"></small>
+            <div class="result-size">
+                Talla EU: <span id="tallaResult">--</span>
+                <span id="confidenceBadge" class="badge"></span>
+            </div>
+            <div id="gaugeWrap" class="gauge-wrap" style="display:none;">
+                <div class="gauge-labels">
+                    <span>Justo</span>
+                    <span>Zona ideal</span>
+                    <span>Al límite de subir</span>
+                </div>
+                <div class="gauge-bar">
+                    <div id="gaugePin" class="gauge-pin" style="left:50%;"></div>
+                </div>
+            </div>
+            <div id="fitDetails" class="meta"></div>
+            <ul id="reasoningList" class="reasoning"></ul>
         </div>
 
         <div id="errorBox" class="error"></div>
     </div>
 
     <script>
-        const API_URL = "http://127.0.0.1:8000/api/v1/predict-size";
+        const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+
+        async function loadCatalog() {
+            try {
+                const res = await fetch(`${API_BASE}/api/v1/catalog`);
+                if (!res.ok) return;
+                const cat = await res.json();
+
+                document.getElementById("model").innerHTML = cat.models
+                    .map(m => `<option value="${m.id}">${m.name} (EU ${m.sizes_eu[0]}–${m.sizes_eu[m.sizes_eu.length - 1]})</option>`)
+                    .join("");
+
+                document.getElementById("brand").innerHTML = cat.brands
+                    .map(b => `<option value="${b.id}">${b.label}</option>`)
+                    .join("");
+            } catch (_) {
+                // Static fallback options already present
+            }
+        }
 
         async function calcularTalla() {
-            const brand = document.getElementById("brand").value;
-            const size = parseFloat(document.getElementById("size").value);
-            const width = document.getElementById("width").value;
+            const payload = {
+                reference_brand: document.getElementById("brand").value,
+                reference_size: parseFloat(document.getElementById("size").value),
+                size_system: document.getElementById("system").value,
+                foot_width: document.getElementById("width").value,
+                uses_insole: document.getElementById("insole").checked,
+                sock_thickness: document.getElementById("sock").value,
+                fit_preference: document.getElementById("pref").value,
+                target_model_id: document.getElementById("model").value
+            };
+
             const btn = document.getElementById("calcBtn");
             const resultBox = document.getElementById("resultBox");
             const errorBox = document.getElementById("errorBox");
+            const gaugeWrap = document.getElementById("gaugeWrap");
 
             resultBox.style.display = "none";
             errorBox.style.display = "none";
 
-            if (Number.isNaN(size) || size <= 0) {
+            if (Number.isNaN(payload.reference_size) || payload.reference_size <= 0) {
                 errorBox.innerText = "Por favor introduce una talla válida.";
                 errorBox.style.display = "block";
                 return;
@@ -74,34 +190,64 @@
             btn.innerText = "Calculando...";
 
             try {
-                const response = await fetch(API_URL, {
+                const response = await fetch(`${API_BASE}/api/v1/predict-size`, {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        reference_brand: brand,
-                        reference_size: size,
-                        foot_width: width,
-                        target_model_id: "wallaby"
-                    })
+                    body: JSON.stringify(payload)
                 });
-
                 const data = await response.json();
                 if (!response.ok) {
                     throw new Error(data.detail || `Error HTTP ${response.status}`);
                 }
 
-                document.getElementById("tallaResult").innerText = data.prediction.recommended_size_eu;
-                document.getElementById("fitDetails").innerText =
-                    `Modelo: ${data.prediction.model} | Pie est.: ${data.input_analysis.estimated_foot_length_cm} cm | Ajuste: ${data.prediction.width_fit}`;
+                const pred = data.prediction;
+                const analysis = data.input_analysis;
+
+                document.getElementById("tallaResult").innerText = pred.recommended_size_eu;
+
+                const badge = document.getElementById("confidenceBadge");
+                if (pred.fit_confidence === "high") {
+                    badge.className = "badge badge-high";
+                    badge.innerText = "Confianza alta";
+                } else if (pred.fit_confidence === "medium") {
+                    badge.className = "badge badge-medium";
+                    badge.innerText = `Límite (alt: EU ${pred.alternative_size_eu})`;
+                } else {
+                    badge.className = "badge badge-out";
+                    badge.innerText = "Fuera de rango";
+                }
+
+                if (pred.fit_position_pct !== null && pred.fit_position_pct !== undefined) {
+                    gaugeWrap.style.display = "block";
+                    document.getElementById("gaugePin").style.left = `${pred.fit_position_pct}%`;
+                } else {
+                    gaugeWrap.style.display = "none";
+                }
+
+                let detailsHtml =
+                    `<strong>Modelo:</strong> ${pred.model_name}<br>` +
+                    `<strong>Longitud efectiva:</strong> ${analysis.effective_fit_length_cm} cm (pie base: ${analysis.estimated_foot_length_cm} cm)<br>` +
+                    `<strong>Ajuste:</strong> ${pred.width_fit}`;
+                if (pred.insole_note) {
+                    detailsHtml += `<br><strong>Plantilla:</strong> ${pred.insole_note}`;
+                }
+                document.getElementById("fitDetails").innerHTML = detailsHtml;
+
+                document.getElementById("reasoningList").innerHTML = (pred.reasoning || [])
+                    .map(step => `<li>${step}</li>`)
+                    .join("");
+
                 resultBox.style.display = "block";
             } catch (err) {
-                errorBox.innerText = `No se pudo conectar con la API (${API_URL}). Arranca primero: uvicorn main:app --reload. Detalle: ${err.message}`;
+                errorBox.innerText = `No se pudo conectar con la API. Arranca primero: uvicorn main:app --reload (${err.message})`;
                 errorBox.style.display = "block";
             } finally {
                 btn.disabled = false;
-                btn.innerText = "Calcular Talla Celia Ruiz";
+                btn.innerText = "Calcular Talla EU Recomendada";
             }
         }
+
+        loadCatalog();
     </script>
 </body>
 </html>
